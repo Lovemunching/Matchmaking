@@ -1,0 +1,807 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LOVE — Profile Card</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- html2canvas for rendering locked card to crisp PNG image -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <!-- Google Fonts: Inter & Arvo (for crisp slab-serif LOVE logo consistency) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Arvo:wght@700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            slab: ['Arvo', 'serif'],
+          },
+          colors: {
+            crimson: '#D9232E',
+            crimsonDark: '#B31922',
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-white text-[#111111] font-sans antialiased min-h-screen flex flex-col items-center justify-center px-3 py-5 selection:bg-crimson selection:text-white">
+
+  <!-- Non-blocking Toast Banner -->
+  <div id="toastBanner" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-[420px] px-3.5 py-2.5 bg-white border border-crimson text-[#111111] shadow-sm text-xs font-medium text-center">
+    <span id="toastMessage"></span>
+  </div>
+
+  <!-- Top Utility Bar (Outside #profile-card so it never appears in the exported PNG) -->
+  <div id="topShareLinkBar" class="w-full max-w-[420px] mb-2.5 flex items-center justify-between gap-2">
+    <span class="text-[11px] text-[#666666]">Share link on WhatsApp to fill</span>
+    <button
+      type="button"
+      id="copyLinkBtn"
+      class="px-2.5 py-1 border border-[#D4D4D4] hover:border-crimson bg-white text-[#111111] text-[11px] font-medium tracking-wide uppercase transition cursor-pointer"
+    >
+      Copy Card Link to Send
+    </button>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- SINGLE RECTANGULAR PICTURE CARD (#profile-card)                         -->
+  <!-- ======================================================================= -->
+  <main id="profile-card" class="w-full max-w-[420px] bg-white border border-crimson px-4 py-5">
+
+    <!-- EXACT INLINE SVG RECREATION OF 118402.jpg ("LOVE" with bite + squirrel holding acorn) -->
+    <div class="flex justify-center items-center pt-1 pb-4">
+      <svg
+        viewBox="0 0 460 125"
+        class="w-[235px] sm:w-[255px] h-auto block"
+        role="img"
+        aria-label="LOVE Logo"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <defs>
+          <!-- Semicircular bite cutout on the right middle bar of the "E" -->
+          <mask id="love-e-bite">
+            <rect x="0" y="0" width="460" height="125" fill="white" />
+            <circle cx="316" cy="63" r="14.5" fill="black" />
+          </mask>
+        </defs>
+
+        <!-- Bold Slab-Serif "LOVE" in Crimson Red (#D9232E) -->
+        <text
+          x="18"
+          y="104"
+          fill="#D9232E"
+          font-family="'Arvo', Georgia, 'Times New Roman', serif"
+          font-weight="700"
+          font-size="104"
+          letter-spacing="-2"
+          mask="url(#love-e-bite)"
+        >LOVE</text>
+
+        <!-- Solid Crimson Red Silhouette of Sitting Squirrel Holding an Acorn -->
+        <g fill="#D9232E" transform="translate(334, 24)">
+          <!-- Bushy Curved Tail -->
+          <path d="M52,78 C78,78 92,58 90,34 C88,16 74,7 60,12 C48,16 44,29 50,38 C54,43 61,40 60,34 C59,29 64,26 68,30 C74,36 71,54 54,60 Z" />
+          <!-- Body, Head, Ears, Paws & Hind Leg -->
+          <path d="M35,80 L55,80 C57,80 58,77 56,75 C53,73 51,71 52,65 C55,54 51,42 43,36 C45,31 45,25 41,21 C41,17 40,13 37,13 C35,13 34,16 33,18 C31,17 29,14 27,14 C25,14 24,18 25,21 C20,24 16,29 16,34 C16,38 20,41 26,41 C23,44 21,49 22,55 L15,52 C13,51 11,53 12,55 L22,61 C22,68 25,75 31,78 L27,80 C25,80 25,82 28,82 L55,82 C57,82 57,80 55,80 Z" />
+          <!-- Small Acorn Held in Paws -->
+          <g transform="translate(4, 44) rotate(-22)">
+            <!-- Acorn Cap -->
+            <path d="M2,5 C2,2 14,2 14,5 L15,7 L1,7 Z" />
+            <rect x="7" y="0" width="2" height="3" rx="1" />
+            <!-- Acorn Nut -->
+            <path d="M2.5,8 L13.5,8 C13.5,14 10.5,18 8,19.5 C5.5,18 2.5,14 2.5,8 Z" />
+          </g>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Thin Horizontal Divider -->
+    <div class="h-px w-full bg-[#E5E5E5] mb-3.5"></div>
+
+    <!-- =================================================================== -->
+    <!-- EDITABLE FORM FIELDS (Replaced in-place by locked boxes on submit)  -->
+    <!-- =================================================================== -->
+    <form id="intakeForm" novalidate class="space-y-2.5">
+
+      <!-- Section Label: About You -->
+      <div class="text-[10px] font-semibold uppercase tracking-[0.16em] text-crimson">
+        About You
+      </div>
+
+      <!-- Row 1: Full Name (8 cols) + Age (4 cols) -->
+      <div class="grid grid-cols-12 gap-2">
+        <div class="col-span-8">
+          <label for="fullName" class="block text-[10px] uppercase tracking-wider text-[#666666] mb-1">Full Name *</label>
+          <input
+            type="text"
+            id="fullName"
+            placeholder="Your name"
+            class="w-full bg-white border border-[#D4D4D4] focus:border-crimson px-2.5 py-2 text-xs text-[#111111] placeholder-[#A3A3A3] focus:outline-none"
+          />
+        </div>
+        <div class="col-span-4">
+          <label for="age" class="block text-[10px] uppercase tracking-wider text-[#666666] mb-1">Age (18+) *</label>
+          <input
+            type="number"
+            id="age"
+            min="18"
+            max="99"
+            inputmode="numeric"
+            placeholder="28"
+            class="w-full bg-white border border-[#D4D4D4] focus:border-crimson px-2.5 py-2 text-xs text-[#111111] placeholder-[#A3A3A3] focus:outline-none"
+          />
+        </div>
+      </div>
+
+      <!-- Row 2: Gender (5 cols) + Genotype (7 cols) -->
+      <div class="grid grid-cols-12 gap-2">
+        <div class="col-span-5">
+          <span class="block text-[10px] uppercase tracking-wider text-[#666666] mb-1">Gender *</span>
+          <div class="grid grid-cols-2 gap-1" data-pill-group="gender" data-mode="single">
+            <button type="button" data-value="Male" class="pill-btn py-2 px-1 bg-white border border-[#D4D4D4] text-[11px] font-medium text-[#525252] cursor-pointer">Male</button>
+            <button type="button" data-value="Female" class="pill-btn py-2 px-1 bg-white border border-[#D4D4D4] text-[11px] font-medium text-[#525252] cursor-pointer">Female</button>
+          </div>
+          <input type="hidden" id="gender" value="" />
+        </div>
+
+        <div class="col-span-7">
+          <span class="block text-[10px] uppercase tracking-wider text-[#666666] mb-1">Genotype *</span>
+          <div class="grid grid-cols-4 gap-1" data-pill-group="genotype" data-mode="single">
+            <button type="button" data-value="AA" class="pill-btn py-2 px-1 bg-white border border-[#D4D4D4] text-[11px] font-semibold text-[#525252] cursor-pointer">AA</button>
+            <button type="button" data-value="AS" class="pill-btn py-2 px-1 bg-white border border-[#D4D4D4] text-[11px] font-semibold text-[#525252] cursor-pointer">AS</button>
+            <button type="button" data-value="AC" class="pill-btn py-2 px-1 bg-white border border-[#D4D4D4] text-[11px] font-semibold text-[#525252] cursor-pointer">AC</button>
+            <button type="button" data-value="SS" class="pill-btn py-2 px-1 bg-white border border-[#D4D4D4] text-[11px] font-semibold text-[#525252] cursor-pointer">SS</button>
+          </div>
+          <input type="hidden" id="genotype" value="" />
+        </div>
+      </div>
+
+      <!-- Row 3: Blood Group (Compact 6 tap pills) -->
+      <div>
+        <span class="block text-[10px] uppercase tracking-wider text-[#666666] mb-1">Blood Group</span>
+        <div class="grid grid-cols-6 gap-1" data-pill-group="bloodGroup" data-mode="single-optional">
+          <button type="button" data-value="O+" class="pill-btn py-1.5 px-1 bg-white border border-[#D4D4D4] text-[11px] font-medium text-[#525252] cursor-pointer">O+</button>
+          <button type="button" data-value="O-" class="pill-btn py-1.5 px-1 bg-white border border-[#D4D4D4] text-[11px] font-medium text-[#525252] cursor-pointer">O-</button>
+          <button type="button" data-value="A+" class="pill-btn py-1.5 px-1 bg-white border border-[#D4D4D4] text-[11px] font-medium text-[#525252] cursor-pointer">A+</button>
+          <button type="button" data-value="B+" class="pill-btn py-1.5 px-1 bg-white border border-[#D4D4D4] text-[11px] font-medium text-[#525252] cursor-pointer">B+</button>
+          <button type="button" data-value="AB+" class="pill-btn py-1.5 px-1 bg-white border border-[#D4D4D4] text-[11px] font-medium text-[#525252] cursor-pointer">AB+</button>
+          <button type="button" data-value="Other" class="pill-btn py-1.5 px-1 bg-white border border-[#D4D4D4] text-[11px] font-medium text-[#525252] cursor-pointer">Other</button>
+        </div>
+        <input type="hidden" id="bloodGroup" value="" />
+      </div>
+
+      <!-- Row 4: Occupation (6 cols) + Tribe (6 cols) -->
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label for="occupation" class="block text-[10px] uppercase tracking-wider text-[#666666] mb-1">Occupation *</label>
+          <input
+            type="text"
+            id="occupation"
+            placeholder="e.g. Doctor, Banker"
+            class="w-full bg-white border border-[#D4D4D4] focus:border-crimson px-2.5 py-2 text-xs text-[#111111] placeholder-[#A3A3A3] focus:outline-none"
+          />
+        </div>
+        <div>
+          <label for="tribe" class="block text-[10px] uppercase tracking-wider text-[#666666] mb-1">Tribe *</label>
+          <input
+            type="text"
+            id="tribe"
+            placeholder="e.g. Yoruba, Hausa, Igbo"
+            class="w-full bg-white border border-[#D4D4D4] focus:border-crimson px-2.5 py-2 text-xs text-[#111111] placeholder-[#A3A3A3] focus:outline-none"
+          />
+        </div>
+      </div>
+
+      <!-- Row 5: Religion (3 plain tap boxes) -->
+      <div>
+        <span class="block text-[10px] uppercase tracking-wider text-[#666666] mb-1">Religion *</span>
+        <div class="grid grid-cols-3 gap-1.5" data-pill-group="religion" data-mode="single">
+          <button type="button" data-value="Islam" class="pill-btn py-1.5 px-2 bg-white border border-[#D4D4D4] text-[11px] font-medium text-[#525252] cursor-pointer">Islam</button>
+          <button type="button" data-value="Christianity" class="pill-btn py-1.5 px-2 bg-white border border-[#D4D4D4] text-[11px] font-medium text-[#525252] cursor-pointer">Christianity</button>
+          <button type="button" data-value="Other" class="pill-btn py-1.5 px-2 bg-white border border-[#D4D4D4] text-[11px] font-medium text-[#525252] cursor-pointer">Other</button>
+        </div>
+        <input type="hidden" id="religion" value="" />
+      </div>
+
+      <!-- Row 6: Location (6 cols) + WhatsApp Number (6 cols) -->
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label for="location" class="block text-[10px] uppercase tracking-wider text-[#666666] mb-1">Location *</label>
+          <input
+            type="text"
+            id="location"
+            placeholder="City / State"
+            class="w-full bg-white border border-[#D4D4D4] focus:border-crimson px-2.5 py-2 text-xs text-[#111111] placeholder-[#A3A3A3] focus:outline-none"
+          />
+        </div>
+        <div>
+          <label for="whatsappNumber" class="block text-[10px] uppercase tracking-wider text-[#666666] mb-1">WhatsApp Number *</label>
+          <input
+            type="tel"
+            id="whatsappNumber"
+            inputmode="tel"
+            placeholder="0803 000 0000"
+            class="w-full bg-white border border-[#D4D4D4] focus:border-crimson px-2.5 py-2 text-xs text-[#111111] placeholder-[#A3A3A3] focus:outline-none"
+          />
+        </div>
+      </div>
+
+      <!-- Thin Divider -->
+      <div class="h-px w-full bg-[#E5E5E5] my-1"></div>
+
+      <!-- Section Label: What You Are Looking For -->
+      <div class="text-[10px] font-semibold uppercase tracking-[0.16em] text-crimson">
+        What You Are Looking For
+      </div>
+
+      <!-- Row 7: Preferred Age Range (5 cols) + Acceptable Genotype multi-select (7 cols) -->
+      <div class="grid grid-cols-12 gap-2">
+        <div class="col-span-5">
+          <span class="block text-[10px] uppercase tracking-wider text-[#666666] mb-1">Pref. Age *</span>
+          <div class="grid grid-cols-2 gap-1">
+            <input
+              type="number"
+              id="prefMinAge"
+              min="18"
+              max="99"
+              inputmode="numeric"
+              placeholder="Min"
+              class="w-full bg-white border border-[#D4D4D4] focus:border-crimson px-2 py-2 text-xs text-[#111111] placeholder-[#A3A3A3] focus:outline-none text-center"
+            />
+            <input
+              type="number"
+              id="prefMaxAge"
+              min="18"
+              max="99"
+              inputmode="numeric"
+              placeholder="Max"
+              class="w-full bg-white border border-[#D4D4D4] focus:border-crimson px-2 py-2 text-xs text-[#111111] placeholder-[#A3A3A3] focus:outline-none text-center"
+            />
+          </div>
+        </div>
+
+        <div class="col-span-7">
+          <span class="block text-[10px] uppercase tracking-wider text-[#666666] mb-1">Acceptable Genotype *</span>
+          <div class="grid grid-cols-4 gap-1" data-pill-group="prefGenotypes" data-mode="multi">
+            <button type="button" data-value="AA" class="pill-btn py-2 px-1 bg-white border border-[#D4D4D4] text-[11px] font-semibold text-[#525252] cursor-pointer">AA</button>
+            <button type="button" data-value="AS" class="pill-btn py-2 px-1 bg-white border border-[#D4D4D4] text-[11px] font-semibold text-[#525252] cursor-pointer">AS</button>
+            <button type="button" data-value="AC" class="pill-btn py-2 px-1 bg-white border border-[#D4D4D4] text-[11px] font-semibold text-[#525252] cursor-pointer">AC</button>
+            <button type="button" data-value="SS" class="pill-btn py-2 px-1 bg-white border border-[#D4D4D4] text-[11px] font-semibold text-[#525252] cursor-pointer">SS</button>
+          </div>
+          <input type="hidden" id="prefGenotypes" value="" />
+        </div>
+      </div>
+
+      <!-- Row 8: Preferred Tribe / Religion (6 cols) + Preferred Location (6 cols) -->
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label for="prefTribeReligion" class="block text-[10px] uppercase tracking-wider text-[#666666] mb-1">Pref. Tribe / Religion *</label>
+          <input
+            type="text"
+            id="prefTribeReligion"
+            placeholder="e.g. Any / Yoruba / Muslim"
+            class="w-full bg-white border border-[#D4D4D4] focus:border-crimson px-2.5 py-2 text-xs text-[#111111] placeholder-[#A3A3A3] focus:outline-none"
+          />
+        </div>
+        <div>
+          <label for="prefLocation" class="block text-[10px] uppercase tracking-wider text-[#666666] mb-1">Pref. Location *</label>
+          <input
+            type="text"
+            id="prefLocation"
+            placeholder="e.g. Abuja, Lagos, Any"
+            class="w-full bg-white border border-[#D4D4D4] focus:border-crimson px-2.5 py-2 text-xs text-[#111111] placeholder-[#A3A3A3] focus:outline-none"
+          />
+        </div>
+      </div>
+
+      <!-- Row 9: What You Want (2-line plain textarea) -->
+      <div>
+        <label for="whatYouWant" class="block text-[10px] uppercase tracking-wider text-[#666666] mb-1">What You Want *</label>
+        <textarea
+          id="whatYouWant"
+          rows="2"
+          placeholder="Key qualities, values, or dealbreakers..."
+          class="w-full bg-white border border-[#D4D4D4] focus:border-crimson px-2.5 py-2 text-xs text-[#111111] placeholder-[#A3A3A3] focus:outline-none resize-none leading-relaxed"
+        ></textarea>
+      </div>
+
+      <!-- Inline Validation Error Notice -->
+      <p id="inlineErrorText" class="hidden text-[11px] text-crimson font-medium pt-0.5"></p>
+
+      <!-- Primary Action Button Inside Card (Removed/replaced upon lock) -->
+      <div id="lockBtnWrapper" class="pt-1.5">
+        <button
+          type="button"
+          id="completeLockBtn"
+          class="w-full py-3 px-4 bg-crimson hover:bg-crimsonDark text-white text-xs font-bold uppercase tracking-[0.14em] transition cursor-pointer"
+        >
+          COMPLETE &amp; LOCK
+        </button>
+      </div>
+    </form>
+
+    <!-- =================================================================== -->
+    <!-- LOCKED NON-EDITABLE CARD STATE (Rendered into PNG upon completion)  -->
+    <!-- =================================================================== -->
+    <div id="lockedCardBody" class="hidden space-y-2.5 pointer-events-none select-none">
+
+      <div class="text-[10px] font-semibold uppercase tracking-[0.16em] text-crimson">
+        About You
+      </div>
+
+      <!-- Locked Row 1: Full Name + Age -->
+      <div class="grid grid-cols-12 gap-2">
+        <div class="col-span-8">
+          <span class="block text-[10px] uppercase tracking-wider text-[#666666] mb-1">Full Name</span>
+          <div id="lockFullName" class="w-full bg-[#FAFAFA] border border-[#D4D4D4] px-2.5 py-2 text-xs font-medium text-[#111111] break-words"></div>
+        </div>
+        <div class="col-span-4">
+          <span class="block text-[10px] uppercase tracking-wider text-[#666666] mb-1">Age</span>
+          <div id="lockAge" class="w-full bg-[#FAFAFA] border border-[#D4D4D4] px-2.5 py-2 text-xs font-medium text-[#111111]"></div>
+        </div>
+      </div>
+
+      <!-- Locked Row 2: Gender + Genotype + Blood Group -->
+      <div class="grid grid-cols-3 gap-2">
+        <div>
+          <span class="block text-[10px] uppercase tracking-wider text-[#666666] mb-1">Gender</span>
+          <div id="lockGender" class="w-full bg-white border border-crimson px-2.5 py-2 text-xs font-semibold text-[#111111]"></div>
+        </div>
+        <div>
+          <span class="block text-[10px] uppercase tracking-wider text-[#666666] mb-1">Genotype</span>
+          <div id="lockGenotype" class="w-full bg-crimson border border-crimson px-2.5 py-2 text-xs font-bold text-white"></div>
+        </div>
+        <div>
+          <span class="block text-[10px] uppercase tracking-wider text-[#666666] mb-1">Blood Group</span>
+          <div id="lockBloodGroup" class="w-full bg-[#FAFAFA] border border-[#D4D4D4] px-2.5 py-2 text-xs font-medium text-[#111111]"></div>
+        </div>
+      </div>
+
+      <!-- Locked Row 3: Occupation + Tribe -->
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <span class="block text-[10px] uppercase tracking-wider text-[#666666] mb-1">Occupation</span>
+          <div id="lockOccupation" class="w-full bg-[#FAFAFA] border border-[#D4D4D4] px-2.5 py-2 text-xs font-medium text-[#111111] break-words"></div>
+        </div>
+        <div>
+          <span class="block text-[10px] uppercase tracking-wider text-[#666666] mb-1">Tribe</span>
+          <div id="lockTribe" class="w-full bg-[#FAFAFA] border border-[#D4D4D4] px-2.5 py-2 text-xs font-medium text-[#111111] break-words"></div>
+        </div>
+      </div>
+
+      <!-- Locked Row 4: Religion + Location -->
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <span class="block text-[10px] uppercase tracking-wider text-[#666666] mb-1">Religion</span>
+          <div id="lockReligion" class="w-full bg-[#FAFAFA] border border-[#D4D4D4] px-2.5 py-2 text-xs font-medium text-[#111111]"></div>
+        </div>
+        <div>
+          <span class="block text-[10px] uppercase tracking-wider text-[#666666] mb-1">Location</span>
+          <div id="lockLocation" class="w-full bg-[#FAFAFA] border border-[#D4D4D4] px-2.5 py-2 text-xs font-medium text-[#111111] break-words"></div>
+        </div>
+      </div>
+
+      <!-- Locked Row 5: WhatsApp Number -->
+      <div>
+        <span class="block text-[10px] uppercase tracking-wider text-[#666666] mb-1">WhatsApp Number</span>
+        <div id="lockWhatsappNumber" class="w-full bg-[#FAFAFA] border border-[#D4D4D4] px-2.5 py-2 text-xs font-medium text-[#111111]"></div>
+      </div>
+
+      <!-- Thin Divider -->
+      <div class="h-px w-full bg-[#E5E5E5] my-1"></div>
+
+      <div class="text-[10px] font-semibold uppercase tracking-[0.16em] text-crimson">
+        What You Are Looking For
+      </div>
+
+      <!-- Locked Row 6: Preferred Age Range + Acceptable Genotype -->
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <span class="block text-[10px] uppercase tracking-wider text-[#666666] mb-1">Preferred Age Range</span>
+          <div id="lockPrefAge" class="w-full bg-[#FAFAFA] border border-[#D4D4D4] px-2.5 py-2 text-xs font-medium text-[#111111]"></div>
+        </div>
+        <div>
+          <span class="block text-[10px] uppercase tracking-wider text-[#666666] mb-1">Acceptable Genotype</span>
+          <div id="lockPrefGenotypes" class="w-full bg-white border border-crimson px-2.5 py-2 text-xs font-semibold text-[#111111]"></div>
+        </div>
+      </div>
+
+      <!-- Locked Row 7: Preferred Tribe / Religion + Preferred Location -->
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <span class="block text-[10px] uppercase tracking-wider text-[#666666] mb-1">Pref. Tribe / Religion</span>
+          <div id="lockPrefTribeReligion" class="w-full bg-[#FAFAFA] border border-[#D4D4D4] px-2.5 py-2 text-xs font-medium text-[#111111] break-words"></div>
+        </div>
+        <div>
+          <span class="block text-[10px] uppercase tracking-wider text-[#666666] mb-1">Pref. Location</span>
+          <div id="lockPrefLocation" class="w-full bg-[#FAFAFA] border border-[#D4D4D4] px-2.5 py-2 text-xs font-medium text-[#111111] break-words"></div>
+        </div>
+      </div>
+
+      <!-- Locked Row 8: What You Want -->
+      <div>
+        <span class="block text-[10px] uppercase tracking-wider text-[#666666] mb-1">What You Want</span>
+        <div id="lockWhatYouWant" class="w-full bg-[#FAFAFA] border border-[#D4D4D4] px-2.5 py-2 text-xs text-[#111111] whitespace-pre-line break-words leading-relaxed"></div>
+      </div>
+
+      <!-- Subtle Bottom-Corner LOCKED Stamp + Reference ID & Date -->
+      <div class="pt-2.5 mt-1 border-t border-[#E5E5E5] flex items-center justify-between text-[10px]">
+        <span id="lockMetaStamp" class="font-mono text-[#666666]"></span>
+        <span class="px-2 py-0.5 border border-crimson text-crimson font-bold uppercase tracking-widest">
+          LOCKED
+        </span>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ======================================================================= -->
+  <!-- POST-LOCK PICTURE EXPORT & WHATSAPP RETURN ACTIONS (Outside PNG frame)  -->
+  <!-- ======================================================================= -->
+  <section id="postLockActions" class="hidden w-full max-w-[420px] mt-3.5 space-y-2.5">
+    <p id="generatingMsg" class="text-center text-xs text-[#666666] py-1">
+      Generating picture...
+    </p>
+
+    <div id="readyButtons" class="hidden space-y-2">
+      <button
+        type="button"
+        id="sendWhatsappBtn"
+        class="w-full py-3 px-4 bg-crimson hover:bg-crimsonDark text-white text-xs font-bold uppercase tracking-[0.12em] transition cursor-pointer"
+      >
+        SEND PICTURE ON WHATSAPP
+      </button>
+
+      <a
+        id="saveGalleryBtn"
+        href="#"
+        download="LOVE-Profile.png"
+        class="block w-full py-3 px-4 bg-white border border-crimson hover:bg-[#FFF5F5] text-[#111111] text-center text-xs font-bold uppercase tracking-[0.12em] transition"
+      >
+        SAVE PICTURE TO GALLERY
+      </a>
+    </div>
+
+    <p class="text-[11px] text-[#666666] leading-relaxed pt-1">
+      Note: Because WhatsApp converts static images into non-clickable photos, share the link to this card so they can tap and fill it, then send the locked picture back to you.
+    </p>
+  </section>
+
+  <!-- Hidden textarea for iFrame-safe clipboard copy -->
+  <textarea id="clipboardFallback" class="sr-only" aria-hidden="true"></textarea>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      let isLocked = false;
+      let pngDataUrl = "";
+      let pngBlob = null;
+      let pngFileName = "LOVE-Profile.png";
+
+      const intakeForm = document.getElementById("intakeForm");
+      const lockedCardBody = document.getElementById("lockedCardBody");
+      const completeLockBtn = document.getElementById("completeLockBtn");
+      const inlineErrorText = document.getElementById("inlineErrorText");
+      const postLockActions = document.getElementById("postLockActions");
+      const generatingMsg = document.getElementById("generatingMsg");
+      const readyButtons = document.getElementById("readyButtons");
+      const sendWhatsappBtn = document.getElementById("sendWhatsappBtn");
+      const saveGalleryBtn = document.getElementById("saveGalleryBtn");
+      const copyLinkBtn = document.getElementById("copyLinkBtn");
+
+      // Plain Toast Helper
+      let toastTimer;
+      function showToast(msg) {
+        const banner = document.getElementById("toastBanner");
+        const msgEl = document.getElementById("toastMessage");
+        clearTimeout(toastTimer);
+        msgEl.textContent = msg;
+        banner.classList.remove("hidden");
+        toastTimer = setTimeout(() => banner.classList.add("hidden"), 3500);
+      }
+
+      // Copy Card Link to Send on WhatsApp (uses document.execCommand for iFrame compatibility)
+      copyLinkBtn.addEventListener("click", () => {
+        try {
+          const fallback = document.getElementById("clipboardFallback");
+          fallback.value = window.location.href;
+          fallback.classList.remove("sr-only");
+          fallback.select();
+          fallback.setSelectionRange(0, 99999);
+          const ok = document.execCommand("copy");
+          fallback.classList.add("sr-only");
+          window.getSelection().removeAllRanges();
+
+          if (ok) {
+            showToast("Card link copied! Paste it in WhatsApp.");
+          } else {
+            showToast("Copy the page URL from your browser bar to share.");
+          }
+        } catch (err) {
+          showToast("Copy the page URL from your browser bar to share.");
+        }
+      });
+
+      // Plain White/Red Pill Styling
+      function setPillSelected(btn, selected) {
+        if (selected) {
+          btn.classList.remove("bg-white", "border-[#D4D4D4]", "text-[#525252]");
+          btn.classList.add("bg-crimson", "border-crimson", "text-white");
+        } else {
+          btn.classList.remove("bg-crimson", "border-crimson", "text-white");
+          btn.classList.add("bg-white", "border-[#D4D4D4]", "text-[#525252]");
+        }
+      }
+
+      // Initialize Tap Pill Groups
+      document.querySelectorAll("[data-pill-group]").forEach((group) => {
+        const inputId = group.getAttribute("data-pill-group");
+        const mode = group.getAttribute("data-mode");
+        const hiddenInput = document.getElementById(inputId);
+        const buttons = Array.from(group.querySelectorAll(".pill-btn"));
+
+        buttons.forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (isLocked) return;
+
+            const val = btn.getAttribute("data-value");
+
+            if (mode === "multi") {
+              const current = hiddenInput.value ? hiddenInput.value.split(", ") : [];
+              const idx = current.indexOf(val);
+              if (idx > -1) {
+                current.splice(idx, 1);
+                setPillSelected(btn, false);
+              } else {
+                current.push(val);
+                setPillSelected(btn, true);
+              }
+              hiddenInput.value = current.join(", ");
+            } else if (mode === "single-optional" && hiddenInput.value === val) {
+              hiddenInput.value = "";
+              setPillSelected(btn, false);
+            } else {
+              buttons.forEach((b) => setPillSelected(b, false));
+              setPillSelected(btn, true);
+              hiddenInput.value = val;
+            }
+
+            // Clear red highlight on group if any
+            buttons.forEach((b) => {
+              if (!b.classList.contains("bg-crimson")) {
+                b.classList.remove("border-crimson");
+                b.classList.add("border-[#D4D4D4]");
+              }
+            });
+            inlineErrorText.classList.add("hidden");
+          });
+        });
+      });
+
+      // Clear error border when typing
+      intakeForm.querySelectorAll("input, textarea").forEach((el) => {
+        el.addEventListener("input", () => {
+          el.classList.remove("border-crimson");
+          el.classList.add("border-[#D4D4D4]");
+          inlineErrorText.classList.add("hidden");
+        });
+      });
+
+      // Validate Required Fields
+      function validateForm() {
+        let valid = true;
+
+        function markTextInvalid(el) {
+          el.classList.remove("border-[#D4D4D4]");
+          el.classList.add("border-crimson");
+          valid = false;
+        }
+
+        function markGroupInvalid(groupName) {
+          const group = document.querySelector(`[data-pill-group="${groupName}"]`);
+          if (group) {
+            group.querySelectorAll(".pill-btn").forEach((b) => {
+              b.classList.remove("border-[#D4D4D4]");
+              b.classList.add("border-crimson");
+            });
+          }
+          valid = false;
+        }
+
+        const fullName = document.getElementById("fullName");
+        if (!fullName.value.trim()) markTextInvalid(fullName);
+
+        const age = document.getElementById("age");
+        const ageNum = parseInt(age.value, 10);
+        if (!age.value || isNaN(ageNum) || ageNum < 18 || ageNum > 99) markTextInvalid(age);
+
+        if (!document.getElementById("gender").value) markGroupInvalid("gender");
+        if (!document.getElementById("genotype").value) markGroupInvalid("genotype");
+
+        const occupation = document.getElementById("occupation");
+        if (!occupation.value.trim()) markTextInvalid(occupation);
+
+        const tribe = document.getElementById("tribe");
+        if (!tribe.value.trim()) markTextInvalid(tribe);
+
+        if (!document.getElementById("religion").value) markGroupInvalid("religion");
+
+        const location = document.getElementById("location");
+        if (!location.value.trim()) markTextInvalid(location);
+
+        const whatsappNumber = document.getElementById("whatsappNumber");
+        if (whatsappNumber.value.replace(/\D/g, "").length < 10) markTextInvalid(whatsappNumber);
+
+        const prefMinAge = document.getElementById("prefMinAge");
+        const prefMaxAge = document.getElementById("prefMaxAge");
+        const minNum = parseInt(prefMinAge.value, 10);
+        const maxNum = parseInt(prefMaxAge.value, 10);
+
+        if (!prefMinAge.value || isNaN(minNum) || minNum < 18) markTextInvalid(prefMinAge);
+        if (!prefMaxAge.value || isNaN(maxNum) || maxNum < 18 || (!isNaN(minNum) && maxNum < minNum)) {
+          markTextInvalid(prefMaxAge);
+        }
+
+        if (!document.getElementById("prefGenotypes").value) markGroupInvalid("prefGenotypes");
+
+        const prefTribeReligion = document.getElementById("prefTribeReligion");
+        if (!prefTribeReligion.value.trim()) markTextInvalid(prefTribeReligion);
+
+        const prefLocation = document.getElementById("prefLocation");
+        if (!prefLocation.value.trim()) markTextInvalid(prefLocation);
+
+        const whatYouWant = document.getElementById("whatYouWant");
+        if (!whatYouWant.value.trim()) markTextInvalid(whatYouWant);
+
+        if (!valid) {
+          inlineErrorText.textContent = "Please complete all highlighted fields (Age must be 18+) before locking.";
+          inlineErrorText.classList.remove("hidden");
+        }
+
+        return valid;
+      }
+
+      // Complete & Lock Action
+      completeLockBtn.addEventListener("click", async () => {
+        if (isLocked) return;
+        if (!validateForm()) return;
+
+        // Permanently freeze form state
+        isLocked = true;
+        intakeForm.querySelectorAll("input, textarea, button").forEach((el) => {
+          el.disabled = true;
+          el.setAttribute("readonly", "true");
+        });
+        intakeForm.style.pointerEvents = "none";
+
+        // Gather sanitized values
+        const nameVal = document.getElementById("fullName").value.trim();
+        const ageVal = document.getElementById("age").value.trim();
+        const genderVal = document.getElementById("gender").value;
+        const genotypeVal = document.getElementById("genotype").value;
+        const bloodGroupVal = document.getElementById("bloodGroup").value || "—";
+        const occupationVal = document.getElementById("occupation").value.trim();
+        const tribeVal = document.getElementById("tribe").value.trim();
+        const religionVal = document.getElementById("religion").value;
+        const locationVal = document.getElementById("location").value.trim();
+        const whatsappVal = document.getElementById("whatsappNumber").value.trim();
+
+        const minAgeVal = document.getElementById("prefMinAge").value.trim();
+        const maxAgeVal = document.getElementById("prefMaxAge").value.trim();
+        const prefGenotypesVal = document.getElementById("prefGenotypes").value;
+        const prefTribeRelVal = document.getElementById("prefTribeReligion").value.trim();
+        const prefLocationVal = document.getElementById("prefLocation").value.trim();
+        const whatYouWantVal = document.getElementById("whatYouWant").value.trim();
+
+        // Populate non-editable locked boxes
+        document.getElementById("lockFullName").textContent = nameVal;
+        document.getElementById("lockAge").textContent = `${ageVal} yrs`;
+        document.getElementById("lockGender").textContent = genderVal;
+        document.getElementById("lockGenotype").textContent = genotypeVal;
+        document.getElementById("lockBloodGroup").textContent = bloodGroupVal;
+        document.getElementById("lockOccupation").textContent = occupationVal;
+        document.getElementById("lockTribe").textContent = tribeVal;
+        document.getElementById("lockReligion").textContent = religionVal;
+        document.getElementById("lockLocation").textContent = locationVal;
+        document.getElementById("lockWhatsappNumber").textContent = whatsappVal;
+
+        document.getElementById("lockPrefAge").textContent = `${minAgeVal} – ${maxAgeVal} yrs`;
+        document.getElementById("lockPrefGenotypes").textContent = prefGenotypesVal;
+        document.getElementById("lockPrefTribeReligion").textContent = prefTribeRelVal;
+        document.getElementById("lockPrefLocation").textContent = prefLocationVal;
+        document.getElementById("lockWhatYouWant").textContent = whatYouWantVal;
+
+        // Generate Reference ID & Date Stamp
+        const now = new Date();
+        const dateFormatted = now.toLocaleDateString("en-GB", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric"
+        });
+        const refNum = Math.floor(1000 + Math.random() * 9000);
+        document.getElementById("lockMetaStamp").textContent = `REF #${refNum} • ${dateFormatted}`;
+
+        // Swap editable form with locked card view
+        intakeForm.classList.add("hidden");
+        lockedCardBody.classList.remove("hidden");
+        postLockActions.classList.remove("hidden");
+
+        // Prepare download filename: LOVE-Profile-[Name].png
+        const cleanName = nameVal.replace(/[^a-z0-9]/gi, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
+        pngFileName = `LOVE-Profile-${cleanName || "Card"}.png`;
+        saveGalleryBtn.setAttribute("download", pngFileName);
+
+        // Render #profile-card at 3x resolution with pure #FFFFFF background
+        try {
+          await new Promise((r) => setTimeout(r, 200));
+          if (document.fonts && document.fonts.ready) {
+            await document.fonts.ready;
+          }
+
+          const cardEl = document.getElementById("profile-card");
+          const canvas = await html2canvas(cardEl, {
+            scale: 3,
+            backgroundColor: "#FFFFFF",
+            useCORS: true,
+            logging: false,
+            scrollX: 0,
+            scrollY: -window.scrollY
+          });
+
+          pngDataUrl = canvas.toDataURL("image/png", 1.0);
+          saveGalleryBtn.href = pngDataUrl;
+
+          await new Promise((resolve) => {
+            canvas.toBlob((blob) => {
+              pngBlob = blob;
+              resolve();
+            }, "image/png", 1.0);
+          });
+
+          generatingMsg.classList.add("hidden");
+          readyButtons.classList.remove("hidden");
+          showToast("Profile locked and picture ready.");
+        } catch (err) {
+          console.error("PNG generation failed:", err);
+          generatingMsg.textContent = "Profile locked. Take a screenshot if automatic download is blocked.";
+        }
+      });
+
+      // Share PNG File via Web Share API (with download fallback)
+      sendWhatsappBtn.addEventListener("click", async () => {
+        try {
+          if (pngBlob && navigator.canShare && navigator.share) {
+            const file = new File([pngBlob], pngFileName, { type: "image/png" });
+            const shareData = {
+              files: [file],
+              title: "LOVE Profile Card"
+            };
+            if (navigator.canShare(shareData)) {
+              await navigator.share(shareData);
+              return;
+            }
+          }
+
+          // Fallback: save PNG and prompt user to attach in WhatsApp
+          if (pngDataUrl) {
+            saveGalleryBtn.click();
+            showToast("Picture saved! Open WhatsApp and attach it from your gallery.");
+          }
+        } catch (err) {
+          if (err && err.name !== "AbortError") {
+            if (pngDataUrl) saveGalleryBtn.click();
+            showToast("Picture saved! Attach it from your gallery in WhatsApp.");
+          }
+        }
+      });
+    });
+  </script>
+</body>
+</html>
+```
